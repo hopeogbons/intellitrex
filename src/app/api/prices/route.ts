@@ -20,7 +20,10 @@ export async function GET(req: NextRequest) {
   const interval = req.nextUrl.searchParams.get("interval") || "1440";
   const limit = req.nextUrl.searchParams.get("limit") || "30";
 
-  const coinId = PAIR_TO_COINGECKO[pair] || "bitcoin";
+  if (!Object.hasOwn(PAIR_TO_COINGECKO, pair)) {
+    return NextResponse.json({ error: "Unsupported cryptocurrency pair" }, { status: 400 });
+  }
+  const coinId = PAIR_TO_COINGECKO[pair];
 
   // Determine days from limit + interval
   let days = limit;
@@ -73,7 +76,7 @@ export async function GET(req: NextRequest) {
     );
 
     return NextResponse.json({ pair, candles });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch prices" }, { status: 500 });
   }
 }
