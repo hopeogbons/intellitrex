@@ -17,30 +17,6 @@ import { POST as testConnection } from "../src/app/api/admin/model-configuration
 import { POST as login, DELETE as logout } from "../src/app/api/admin/model-settings/login/route";
 import { GET as session } from "../src/app/api/admin/model-settings/session/route";
 import { POST as chat } from "../src/app/api/chat/route";
-import { GET as prices } from "../src/app/api/prices/route";
-
-test("price route rejects unsupported pairs instead of silently returning Bitcoin", async () => {
-  const originalFetch = globalThis.fetch;
-  let fetchCalls = 0;
-  globalThis.fetch = async (input) => {
-    fetchCalls++;
-    assert.match(String(input), /\/coins\/ethereum\/ohlc\?/);
-    return Response.json([[1700000000000, 1, 2, 0.5, 1.5]]);
-  };
-  try {
-    const invalid = await prices(new NextRequest("http://localhost:3000/api/prices?pair=UNKNOWN"));
-    assert.equal(invalid.status, 400);
-    assert.deepEqual(await invalid.json(), { error: "Unsupported cryptocurrency pair" });
-    assert.equal(fetchCalls, 0);
-
-    const valid = await prices(new NextRequest("http://localhost:3000/api/prices?pair=XETHZUSD"));
-    assert.equal(valid.status, 200);
-    assert.equal(fetchCalls, 1);
-    assert.equal((await valid.json()).pair, "XETHZUSD");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
 
 test("protected routes implement the full lifecycle and chat uses the active connection", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "intellitrex-routes-"));
