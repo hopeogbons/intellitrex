@@ -33,6 +33,12 @@ test("price route rejects unsupported pairs instead of silently returning Bitcoi
     assert.deepEqual(await invalid.json(), { error: "Unsupported cryptocurrency pair" });
     assert.equal(fetchCalls, 0);
 
+    for (const query of ["interval=15", "limit=0", "limit=721", "limit=1e2"]) {
+      const invalidOptions = await prices(new NextRequest(`http://localhost:3000/api/prices?${query}`));
+      assert.equal(invalidOptions.status, 400, query);
+    }
+    assert.equal(fetchCalls, 0);
+
     const valid = await prices(new NextRequest("http://localhost:3000/api/prices?pair=XETHZUSD"));
     assert.equal(valid.status, 200);
     assert.equal(fetchCalls, 1);

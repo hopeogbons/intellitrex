@@ -23,6 +23,16 @@ export async function GET(req: NextRequest) {
   if (!Object.hasOwn(PAIR_TO_COINGECKO, pair)) {
     return NextResponse.json({ error: "Unsupported cryptocurrency pair" }, { status: 400 });
   }
+  const numericLimit = Number(limit);
+  if (
+    !["60", "1440"].includes(interval) ||
+    !/^\d+$/.test(limit) ||
+    !Number.isSafeInteger(numericLimit) ||
+    numericLimit < 1 ||
+    numericLimit > 720
+  ) {
+    return NextResponse.json({ error: "Invalid interval or limit" }, { status: 400 });
+  }
   const coinId = PAIR_TO_COINGECKO[pair];
 
   // Determine days from limit + interval
