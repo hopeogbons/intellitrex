@@ -17,6 +17,76 @@ import { POST as testConnection } from "../src/app/api/admin/model-configuration
 import { POST as login, DELETE as logout } from "../src/app/api/admin/model-settings/login/route";
 import { GET as session } from "../src/app/api/admin/model-settings/session/route";
 import { POST as chat } from "../src/app/api/chat/route";
+import { GET as prices } from "../src/app/api/prices/route";
+
+test("price route rejects unsupported pairs instead of silently returning Bitcoin", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async (input) => {
+    fetchCalls++;
+    assert.match(String(input), /\/coins\/ethereum\/ohlc\?/);
+    return Response.json([[1700000000000, 1, 2, 0.5, 1.5]]);
+  };
+  try {
+    const invalid = await prices(new NextRequest("http://localhost:3000/api/prices?pair=UNKNOWN"));
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(await invalid.json(), { error: "Unsupported cryptocurrency pair" });
+    assert.equal(fetchCalls, 0);
+
+    for (const query of ["interval=15", "limit=0", "limit=721", "limit=1e2"]) {
+      const invalidOptions = await prices(new NextRequest(`http://localhost:3000/api/prices?${query}`));
+      assert.equal(invalidOptions.status, 400, query);
+    }
+    assert.equal(fetchCalls, 0);
+
+    const valid = await prices(new NextRequest("http://localhost:3000/api/prices?pair=XETHZUSD"));
+    assert.equal(valid.status, 200);
+    assert.equal(fetchCalls, 1);
+    assert.equal((await valid.json()).pair, "XETHZUSD");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("price route reports when both market data endpoints fail", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls++;
+    return new Response("upstream error", { status: fetchCalls === 1 ? 503 : 429 });
+  };
+  try {
+    const response = await prices(new NextRequest("http://localhost:3000/api/prices"));
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Failed to fetch prices" });
+    assert.equal(fetchCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("price route rejects malformed market data from both endpoints", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls++;
+    if (fetchCalls === 1) return Response.json([[1700000000000, "bad", 2, 0.5, 1.5]]);
+    if (fetchCalls === 2) return new Response("unavailable", { status: 503 });
+    return Response.json({ prices: [[1700000000000, "bad"]] });
+  };
+  try {
+    const malformedOhlc = await prices(new NextRequest("http://localhost:3000/api/prices"));
+    assert.equal(malformedOhlc.status, 502);
+    assert.deepEqual(await malformedOhlc.json(), { error: "Failed to fetch prices" });
+
+    const malformedFallback = await prices(new NextRequest("http://localhost:3000/api/prices"));
+    assert.equal(malformedFallback.status, 502);
+    assert.deepEqual(await malformedFallback.json(), { error: "Failed to fetch prices" });
+    assert.equal(fetchCalls, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("protected routes implement the full lifecycle and chat uses the active connection", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "intellitrex-routes-"));
