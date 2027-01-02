@@ -48,6 +48,23 @@ test("price route rejects unsupported pairs instead of silently returning Bitcoi
   }
 });
 
+test("price route reports when both market data endpoints fail", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls++;
+    return new Response("upstream error", { status: fetchCalls === 1 ? 503 : 429 });
+  };
+  try {
+    const response = await prices(new NextRequest("http://localhost:3000/api/prices"));
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Failed to fetch prices" });
+    assert.equal(fetchCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("protected routes implement the full lifecycle and chat uses the active connection", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "intellitrex-routes-"));
   const savedEnv = { ...process.env };

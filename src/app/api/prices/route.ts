@@ -53,6 +53,9 @@ export async function GET(req: NextRequest) {
         `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${days}`,
         { next: { revalidate: 60 } }
       );
+      if (!fallbackRes.ok) {
+        return NextResponse.json({ error: "Failed to fetch prices" }, { status: 502 });
+      }
       const fallbackData = await fallbackRes.json();
 
       if (fallbackData.prices) {
@@ -68,7 +71,7 @@ export async function GET(req: NextRequest) {
         );
         return NextResponse.json({ pair, candles });
       }
-      return NextResponse.json({ error: "Failed to fetch prices" }, { status: 500 });
+      return NextResponse.json({ error: "Failed to fetch prices" }, { status: 502 });
     }
 
     const ohlcData = await res.json();
@@ -87,6 +90,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ pair, candles });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch prices" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch prices" }, { status: 502 });
   }
 }
