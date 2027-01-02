@@ -18,6 +18,24 @@ import { POST as login, DELETE as logout } from "../src/app/api/admin/model-sett
 import { GET as session } from "../src/app/api/admin/model-settings/session/route";
 import { POST as chat } from "../src/app/api/chat/route";
 import { GET as prices } from "../src/app/api/prices/route";
+import { GET as fearGreed } from "../src/app/api/fear-greed/route";
+
+test("fear and greed route reports upstream errors and malformed payloads", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("unavailable", { status: 503 });
+  try {
+    const unavailable = await fearGreed();
+    assert.equal(unavailable.status, 502);
+    assert.deepEqual(await unavailable.json(), { error: "Failed to fetch Fear & Greed" });
+
+    globalThis.fetch = async () => Response.json({ data: [{ value: "not-a-number" }] });
+    const malformed = await fearGreed();
+    assert.equal(malformed.status, 502);
+    assert.deepEqual(await malformed.json(), { error: "Failed to fetch Fear & Greed" });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("price route rejects unsupported pairs instead of silently returning Bitcoin", async () => {
   const originalFetch = globalThis.fetch;
