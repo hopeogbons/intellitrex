@@ -5,7 +5,33 @@ export async function GET() {
     const res = await fetch("https://api.alternative.me/fng/?limit=30", {
       next: { revalidate: 3600 },
     });
-    const data = await res.json();
+    if (!res.ok) {
+      return NextResponse.json({ error: "Failed to fetch Fear & Greed" }, { status: 502 });
+    }
+    const data: unknown = await res.json();
+    if (
+      !data ||
+      typeof data !== "object" ||
+      !("data" in data) ||
+      !Array.isArray(data.data) ||
+      data.data.length === 0 ||
+      !data.data.every(
+        (entry) =>
+          entry &&
+          typeof entry === "object" &&
+          "value" in entry &&
+          typeof entry.value === "string" &&
+          /^\d+$/.test(entry.value) &&
+          Number(entry.value) <= 100 &&
+          "value_classification" in entry &&
+          typeof entry.value_classification === "string" &&
+          "timestamp" in entry &&
+          typeof entry.timestamp === "string" &&
+          /^\d+$/.test(entry.timestamp)
+      )
+    ) {
+      return NextResponse.json({ error: "Failed to fetch Fear & Greed" }, { status: 502 });
+    }
 
     const entries = data.data.map(
       (d: { value: string; value_classification: string; timestamp: string }) => ({
@@ -22,7 +48,7 @@ export async function GET() {
       lastMonth: entries[29] || entries[entries.length - 1],
       history: entries,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch Fear & Greed" }, { status: 500 });
   }
 }
