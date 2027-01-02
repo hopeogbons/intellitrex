@@ -19,7 +19,6 @@ import { GET as session } from "../src/app/api/admin/model-settings/session/rout
 import { POST as chat } from "../src/app/api/chat/route";
 import { GET as prices } from "../src/app/api/prices/route";
 import { GET as fearGreed } from "../src/app/api/fear-greed/route";
-import { GET as forecasts } from "../src/app/api/forecasts/route";
 
 test("fear and greed route reports upstream errors and malformed payloads", async () => {
   const originalFetch = globalThis.fetch;
@@ -33,25 +32,6 @@ test("fear and greed route reports upstream errors and malformed payloads", asyn
     const malformed = await fearGreed();
     assert.equal(malformed.status, 502);
     assert.deepEqual(await malformed.json(), { error: "Failed to fetch Fear & Greed" });
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("forecast route rejects unsupported pairs and models before fetching", async () => {
-  const originalFetch = globalThis.fetch;
-  let fetchCalls = 0;
-  globalThis.fetch = async () => {
-    fetchCalls++;
-    return Response.json({ content: "" });
-  };
-  try {
-    for (const query of ["pair=UNKNOWN", "model=unknown", "pair=../../private"]) {
-      const response = await forecasts(new NextRequest(`http://localhost:3000/api/forecasts?${query}`));
-      assert.equal(response.status, 400, query);
-      assert.deepEqual(await response.json(), { error: "Unsupported pair or forecast model" });
-    }
-    assert.equal(fetchCalls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }

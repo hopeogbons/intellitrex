@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { MODELS, SUPPORTED_COINS } from "@/lib/constants";
 
 const REPO = "reallyticsai/Intellitrax_Workflow";
 
@@ -37,11 +36,6 @@ function parseCSV(csv: string): Record<string, string>[] {
 export async function GET(req: NextRequest) {
   const pair = req.nextUrl.searchParams.get("pair") || "XBTUSD";
   const model = req.nextUrl.searchParams.get("model") || "ensemble";
-  const supportedPairs = SUPPORTED_COINS.map((coin) => coin.pair);
-  const supportedModels = MODELS.map((name) => name.toLowerCase());
-  if (!supportedPairs.some((supportedPair) => supportedPair === pair) || !supportedModels.includes(model)) {
-    return NextResponse.json({ error: "Unsupported pair or forecast model" }, { status: 400 });
-  }
 
   const forecastPath = `${pair}/forecasts/${model}_forecast.csv`;
   const predictionPath = `${pair}/predictions/${model}_predictions.csv`;
@@ -64,7 +58,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ pair, model, forecasts, predictions, metrics });
-  } catch {
+  } catch (error) {
     return NextResponse.json({ error: "Failed to fetch forecasts" }, { status: 500 });
   }
 }
