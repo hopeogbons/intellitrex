@@ -14,6 +14,23 @@ const PAIR_TO_COINGECKO: Record<string, string> = {
   SUIUSD: "sui",
 };
 
+type OhlcRow = [number, number, number, number, number];
+type MarketPriceRow = [number, number];
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isOhlcRow(value: unknown): value is OhlcRow {
+  if (!Array.isArray(value) || value.length !== 5 || !value.every(isFiniteNumber)) return false;
+  const [time, open, high, low, close] = value;
+  return time >= 0 && open >= 0 && high >= low && low >= 0 && close >= 0;
+}
+
+function isMarketPriceRow(value: unknown): value is MarketPriceRow {
+  if (!Array.isArray(value) || value.length !== 2 || !value.every(isFiniteNumber)) return false;
+  return value[0] >= 0 && value[1] >= 0;
+}
 
 export async function GET(req: NextRequest) {
   const pair = req.nextUrl.searchParams.get("pair") || "XXBTZUSD";
@@ -56,37 +73,42 @@ export async function GET(req: NextRequest) {
       if (!fallbackRes.ok) {
         return NextResponse.json({ error: "Failed to fetch prices" }, { status: 502 });
       }
-      const fallbackData = await fallbackRes.json();
+      const fallbackData: unknown = await fallbackRes.json();
 
-      if (fallbackData.prices) {
-        const candles = fallbackData.prices.map(
-          ([time, price]: [number, number]) => ({
-            time: Math.floor(time / 1000),
-            open: price,
-            high: price * 1.001,
-            low: price * 0.999,
-            close: price,
-            volume: 0,
-          })
-        );
-        return NextResponse.json({ pair, candles });
+      if (
+        !fallbackData ||
+        typeof fallbackData !== "object" ||
+        !("prices" in fallbackData) ||
+        !Array.isArray(fallbackData.prices) ||
+        !fallbackData.prices.every(isMarketPriceRow)
+      ) {
+        return NextResponse.json({ error: "Failed to fetch prices" }, { status: 502 });
       }
+      const candles = fallbackData.prices.map(([time, price]) => ({
+        time: Math.floor(time / 1000),
+        open: price,
+        high: price * 1.001,
+        low: price * 0.999,
+        close: price,
+        volume: 0,
+      }));
+      return NextResponse.json({ pair, candles });
+    }
+
+    const ohlcData: unknown = await res.json();
+    if (!Array.isArray(ohlcData) || !ohlcData.every(isOhlcRow)) {
       return NextResponse.json({ error: "Failed to fetch prices" }, { status: 502 });
     }
 
-    const ohlcData = await res.json();
-
     // CoinGecko OHLC format: [[timestamp, open, high, low, close], ...]
-    const candles = ohlcData.map(
-      (c: [number, number, number, number, number]) => ({
-        time: Math.floor(c[0] / 1000),
-        open: c[1],
-        high: c[2],
-        low: c[3],
-        close: c[4],
-        volume: 0,
-      })
-    );
+    const candles = ohlcData.map(([time, open, high, low, close]) => ({
+      time: Math.floor(time / 1000),
+      open,
+      high,
+      low,
+      close,
+      volume: 0,
+    }));
 
     return NextResponse.json({ pair, candles });
   } catch {

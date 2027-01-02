@@ -65,6 +65,29 @@ test("price route reports when both market data endpoints fail", async () => {
   }
 });
 
+test("price route rejects malformed market data from both endpoints", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls++;
+    if (fetchCalls === 1) return Response.json([[1700000000000, "bad", 2, 0.5, 1.5]]);
+    if (fetchCalls === 2) return new Response("unavailable", { status: 503 });
+    return Response.json({ prices: [[1700000000000, "bad"]] });
+  };
+  try {
+    const malformedOhlc = await prices(new NextRequest("http://localhost:3000/api/prices"));
+    assert.equal(malformedOhlc.status, 502);
+    assert.deepEqual(await malformedOhlc.json(), { error: "Failed to fetch prices" });
+
+    const malformedFallback = await prices(new NextRequest("http://localhost:3000/api/prices"));
+    assert.equal(malformedFallback.status, 502);
+    assert.deepEqual(await malformedFallback.json(), { error: "Failed to fetch prices" });
+    assert.equal(fetchCalls, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("protected routes implement the full lifecycle and chat uses the active connection", async (context) => {
   const directory = mkdtempSync(join(tmpdir(), "intellitrex-routes-"));
   const savedEnv = { ...process.env };
