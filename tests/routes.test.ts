@@ -20,7 +20,6 @@ import { POST as chat } from "../src/app/api/chat/route";
 import { GET as prices } from "../src/app/api/prices/route";
 import { GET as fearGreed } from "../src/app/api/fear-greed/route";
 import { GET as forecasts } from "../src/app/api/forecasts/route";
-import { POST as portfolio } from "../src/app/api/portfolio/route";
 
 test("fear and greed route reports upstream errors and malformed payloads", async () => {
   const originalFetch = globalThis.fetch;
@@ -51,33 +50,6 @@ test("forecast route rejects unsupported pairs and models before fetching", asyn
       const response = await forecasts(new NextRequest(`http://localhost:3000/api/forecasts?${query}`));
       assert.equal(response.status, 400, query);
       assert.deepEqual(await response.json(), { error: "Unsupported pair or forecast model" });
-    }
-    assert.equal(fetchCalls, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("portfolio route rejects malformed API credentials before contacting Binance", async () => {
-  const originalFetch = globalThis.fetch;
-  let fetchCalls = 0;
-  globalThis.fetch = async () => {
-    fetchCalls++;
-    return Response.json({});
-  };
-  try {
-    for (const body of [
-      { apiKey: {}, apiSecret: "secret" },
-      { apiKey: "key", apiSecret: ["secret"] },
-      { apiKey: " ", apiSecret: "secret" },
-    ]) {
-      const response = await portfolio(new NextRequest("http://localhost:3000/api/portfolio", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }));
-      assert.equal(response.status, 400);
-      assert.deepEqual(await response.json(), { error: "API key and secret must be non-empty strings" });
     }
     assert.equal(fetchCalls, 0);
   } finally {

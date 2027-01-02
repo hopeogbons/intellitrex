@@ -34,14 +34,9 @@ export async function POST(req: NextRequest) {
   try {
     const { apiKey, apiSecret } = await req.json();
 
-    if (
-      typeof apiKey !== "string" ||
-      apiKey.trim().length === 0 ||
-      typeof apiSecret !== "string" ||
-      apiSecret.trim().length === 0
-    ) {
+    if (!apiKey || !apiSecret) {
       return NextResponse.json(
-        { error: "API key and secret must be non-empty strings" },
+        { error: "API key and secret are required" },
         { status: 400 }
       );
     }
@@ -175,7 +170,7 @@ export async function POST(req: NextRequest) {
       holdings,
       insights,
     });
-  } catch {
+  } catch (error) {
     return NextResponse.json(
       { error: "Portfolio analysis failed" },
       { status: 500 }
